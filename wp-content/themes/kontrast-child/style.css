@@ -1,0 +1,21 @@
+/*
+ Theme Name:   Kontrast Child
+ Description:  Kontrast Slave (Child Theme)
+ Author:       Abel Botello
+ Author URI:   http://abelbotello.com
+ Template:     kontrast
+ Version:      1.0
+*/
+.clima{padding-top:12px;} .clima p{color:#666;font-size:30px;padding-top:16px;} .clima p span{font-size:20px;}
+.clima p img{float:right;width:92px;}
+.flexslider .slides > li{max-height:570px;}
+.weather-city{font-size:20px;} .weather-minmax{font-size:18px !important;margin:0 !important;padding-top:32px !important;} .weather-sun-x{float:none !important;display:inline;width:24px !important;} 
+.weather-sun{font-size:15px !important;}
+.entry p {text-align:justify;color:#333;} .entry.excerpt{color:#777;} 
+.dark .widget > h3 > span{background:#e94e1b;}
+.dark .widget > h3{border-bottom:2px solid #e94e1b !important;}
+.dark .widget > h3, .dark .widget > h3 a, .dark .widget > h3 a:hover{color:#fff;}
+article .entry img.desktop {display:block;margin:8px auto 12px;border:1px #eee solid;padding:4px;margin:}
+#header .container-inner > .pad {padding: 8px 24px;min-height:90px;} .site-title{padding:15px 0;}
+#subheader-ads {float:right;border:none;padding:0;clear:right;max-height:90px;}
+.forecast table{margin-top:24px;} .forecast td{width:50px;} .time, .icon, .temp{text-align:center;} .forecast .time{font-size:smaller;} .forecast .icon{position:relative;left:-5px;} .forecast .temp{font-size:larger;} .forecast .sun img{position:relative;left:6px;top:8px;}
