@@ -22,10 +22,10 @@ final class LiveStreamProxy
 
     public function register(): void
     {
-        add_action('rest_api_init', [$this, 'register_route']);
+        add_action('rest_api_init', [$this, 'registerRoute']);
     }
 
-    public function register_route(): void
+    public function registerRoute(): void
     {
         register_rest_route(self::NAMESPACE, self::ROUTE, [
             'methods'             => WP_REST_Server::READABLE,
@@ -46,16 +46,16 @@ final class LiveStreamProxy
 
     public function handle(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
-        $path = self::normalize_relative_path((string) $request->get_param('p'));
+        $path = self::normalizeRelativePath((string) $request->get_param('p'));
         $sig  = (string) $request->get_param('s');
 
-        if (!self::verify_signature($path, $sig)) {
+        if (!self::verifySignature($path, $sig)) {
             return new WP_Error('live_stream_proxy_forbidden', 'Firma inválida.', ['status' => 403]);
         }
 
-        $url = $this->resolve_allowed_url($path);
+        $url = $this->resolveAllowedUrl($path);
 
-        if ($url === null) {
+        if ($url === '') {
             return new WP_Error('live_stream_proxy_forbidden', 'URL no permitida.', ['status' => 403]);
         }
 
@@ -82,15 +82,15 @@ final class LiveStreamProxy
         }
 
         $content_type = (string) wp_remote_retrieve_header($remote, 'content-type');
-        $is_playlist  = self::is_playlist($url, $content_type);
+        $is_playlist  = self::isPlaylist($url, $content_type);
 
         if ($is_playlist) {
-            $body         = $this->rewrite_playlist($body, $url);
+            $body         = $this->rewritePlaylist($body, $url);
             $content_type = 'application/vnd.apple.mpegurl; charset=utf-8';
         }
 
         if ($content_type === '') {
-            $content_type = self::content_type_for($url);
+            $content_type = self::contentTypeFor($url);
         }
 
         nocache_headers();
@@ -114,9 +114,9 @@ final class LiveStreamProxy
      * Genera una URL de proxy firmada para una ruta relativa dentro del
      * directorio del stream configurado.
      */
-    public static function proxy_url(string $relative_path): string
+    public static function proxyUrl(string $relative_path): string
     {
-        $relative_path = self::normalize_relative_path($relative_path);
+        $relative_path = self::normalizeRelativePath($relative_path);
 
         return add_query_arg(
             [
@@ -131,7 +131,7 @@ final class LiveStreamProxy
      * Devuelve la URL que debe usar el frontend. Los streams HTTP se sirven
      * por el proxy same-origin para evitar bloqueos de mixed content en HTTPS.
      */
-    public static function public_url(string $url): string
+    public static function publicUrl(string $url): string
     {
         $url = trim($url);
 
@@ -146,13 +146,13 @@ final class LiveStreamProxy
             return $url;
         }
 
-        $relative = self::relative_path_from_base($url, $url);
+        $relative = self::relativePathFromBase($url, $url);
 
-        if ($relative === null) {
+        if ($relative === '') {
             return $url;
         }
 
-        return self::proxy_url($relative);
+        return self::proxyUrl($relative);
     }
 
     private static function signature(string $value): string
@@ -160,7 +160,7 @@ final class LiveStreamProxy
         return hash_hmac('sha256', $value, wp_salt('auth') . '|live_stream_proxy');
     }
 
-    private static function verify_signature(string $value, string $sig): bool
+    private static function verifySignature(string $value, string $sig): bool
     {
         if ($value === '' || $sig === '') {
             return false;
@@ -169,53 +169,58 @@ final class LiveStreamProxy
         return hash_equals(self::signature($value), $sig);
     }
 
-    private function resolve_allowed_url(string $path): ?string
+    private function resolveAllowedUrl(string $path): string
     {
-        $path = self::normalize_relative_path($path);
+        $path = self::normalizeRelativePath($path);
 
         if ($path === '' || str_starts_with($path, '/') || str_starts_with($path, '//')) {
-            return null;
+            return '';
         }
 
-        $base = $this->base_info();
+        $base = $this->baseInfo();
 
-        if ($base === null) {
-            return null;
+        if (!$base['ok']) {
+            return '';
         }
 
-        $target_path = self::normalize_path($base['dir'] . $path);
-        $base_dir    = self::normalize_path($base['dir']);
+        $target_path = self::normalizePath($base['dir'] . $path);
 
-        if ($base_dir === '' || !str_starts_with($target_path, $base_dir)) {
-            return null;
+        if ($base['dir'] === '' || !str_starts_with($target_path, $base['dir'])) {
+            return '';
         }
 
         return $base['origin'] . $target_path;
     }
 
     /**
-     * @return array{origin:string,dir:string}|null
+     * @return array{ok:bool,origin:string,dir:string}
      */
-    private function base_info(): ?array
+    private function baseInfo(): array
     {
+        $fallback = [
+            'ok'     => false,
+            'origin' => '',
+            'dir'    => '',
+        ];
+
         $settings = $this->state->settings();
         $base     = trim((string) $settings['stream_url']);
 
         if ($base === '') {
-            return null;
+            return $fallback;
         }
 
         $parts = wp_parse_url($base);
 
         if (!is_array($parts)) {
-            return null;
+            return $fallback;
         }
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         $host   = strtolower((string) ($parts['host'] ?? ''));
 
         if ($host === '' || !in_array($scheme, ['http', 'https'], true)) {
-            return null;
+            return $fallback;
         }
 
         $port      = isset($parts['port']) ? ':' . (int) $parts['port'] : '';
@@ -223,12 +228,13 @@ final class LiveStreamProxy
         $base_dir  = substr($base_path, 0, (int) strrpos($base_path, '/')) . '/';
 
         return [
+            'ok'     => true,
             'origin' => $scheme . '://' . $host . $port,
-            'dir'    => self::normalize_path($base_dir),
+            'dir'    => self::normalizePath($base_dir),
         ];
     }
 
-    private static function normalize_relative_path(string $path): string
+    private static function normalizeRelativePath(string $path): string
     {
         $path = trim(str_replace('\\', '/', $path));
         $path = ltrim($path, '/');
@@ -240,13 +246,13 @@ final class LiveStreamProxy
         return $path;
     }
 
-    private static function relative_path_from_base(string $remote_url, string $base_url): ?string
+    private static function relativePathFromBase(string $remote_url, string $base_url): string
     {
         $base_parts   = wp_parse_url($base_url);
         $target_parts = wp_parse_url($remote_url);
 
         if (!is_array($base_parts) || !is_array($target_parts)) {
-            return null;
+            return '';
         }
 
         $base_scheme   = strtolower((string) ($base_parts['scheme'] ?? ''));
@@ -257,28 +263,26 @@ final class LiveStreamProxy
         $target_port   = (int) ($target_parts['port'] ?? ($target_scheme === 'https' ? 443 : 80));
 
         if ($base_host === '' || $base_host !== $target_host || $base_port !== $target_port) {
-            return null;
+            return '';
         }
 
         $base_path = (string) ($base_parts['path'] ?? '/');
-        $base_dir  = self::normalize_path(substr($base_path, 0, (int) strrpos($base_path, '/')) . '/');
+        $base_dir  = self::normalizePath(substr($base_path, 0, (int) strrpos($base_path, '/')) . '/');
         $target    = (string) ($target_parts['path'] ?? '/');
         $query     = isset($target_parts['query']) ? '?' . $target_parts['query'] : '';
-        $target    = self::normalize_path($target . $query);
+        $target    = self::normalizePath($target . $query);
 
-        $base_dir_no_q = self::normalize_path($base_dir);
-
-        if (!str_starts_with($target, $base_dir_no_q)) {
-            return null;
+        if (!str_starts_with($target, $base_dir)) {
+            return '';
         }
 
-        $relative = substr($target, strlen($base_dir_no_q));
+        $relative = substr($target, strlen($base_dir));
         $relative = ltrim($relative, '/');
 
-        return $relative !== '' ? $relative : null;
+        return $relative !== '' ? $relative : '';
     }
 
-    private static function is_playlist(string $url, string $content_type): bool
+    private static function isPlaylist(string $url, string $content_type): bool
     {
         $path = (string) (wp_parse_url($url, PHP_URL_PATH) ?? '');
 
@@ -289,7 +293,7 @@ final class LiveStreamProxy
         return str_contains(strtolower($content_type), 'mpegurl');
     }
 
-    private static function content_type_for(string $url): string
+    private static function contentTypeFor(string $url): string
     {
         $path = strtolower((string) (wp_parse_url($url, PHP_URL_PATH) ?? ''));
 
@@ -305,7 +309,7 @@ final class LiveStreamProxy
         };
     }
 
-    private function rewrite_playlist(string $body, string $manifest_url): string
+    private function rewritePlaylist(string $body, string $manifest_url): string
     {
         $lines = preg_split("/\r\n|\n|\r/", $body);
 
@@ -328,29 +332,29 @@ final class LiveStreamProxy
                 $out[] = preg_replace_callback(
                     '/URI="([^"]+)"/',
                     function (array $matches) use ($manifest_url, $base_url): string {
-                        $resolved = self::resolve_url($matches[1], $manifest_url);
-                        $relative = self::relative_path_from_base($resolved, $base_url);
+                        $resolved = self::resolveUrl($matches[1], $manifest_url);
+                        $relative = self::relativePathFromBase($resolved, $base_url);
 
-                        if ($relative === null) {
+                        if ($relative === '') {
                             return $matches[0];
                         }
 
-                        return 'URI="' . self::proxy_url($relative) . '"';
+                        return 'URI="' . self::proxyUrl($relative) . '"';
                     },
                     $line
                 ) ?? $line;
                 continue;
             }
 
-            $resolved = self::resolve_url($trimmed, $manifest_url);
-            $relative = self::relative_path_from_base($resolved, $base_url);
-            $out[]    = $relative !== null ? self::proxy_url($relative) : $line;
+            $resolved = self::resolveUrl($trimmed, $manifest_url);
+            $relative = self::relativePathFromBase($resolved, $base_url);
+            $out[]    = $relative !== '' ? self::proxyUrl($relative) : $line;
         }
 
         return implode("\n", $out);
     }
 
-    private static function resolve_url(string $reference, string $base): string
+    private static function resolveUrl(string $reference, string $base): string
     {
         $reference = trim($reference);
 
@@ -388,12 +392,12 @@ final class LiveStreamProxy
             $path = $base_dir . $reference;
         }
 
-        $path = self::normalize_path($path);
+        $path = self::normalizePath($path);
 
         return $scheme . '://' . $auth . $host . $port . $path;
     }
 
-    private static function normalize_path(string $path): string
+    private static function normalizePath(string $path): string
     {
         $query    = '';
         $fragment = '';

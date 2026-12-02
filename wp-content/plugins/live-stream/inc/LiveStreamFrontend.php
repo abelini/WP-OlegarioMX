@@ -36,8 +36,8 @@ final class LiveStreamFrontend
         );
 
         wp_localize_script('live-stream', 'LiveStreamConfig', [
-            'endpoint'     => esc_url_raw(rest_url(LiveStreamRest::NAMESPACE . LiveStreamRest::ROUTE)),
-            'assets'       => esc_url_raw(LIVE_STREAM_URL . 'assets/'),
+            'endpoint'     => rest_url(LiveStreamRest::NAMESPACE . LiveStreamRest::ROUTE),
+            'assets'       => LIVE_STREAM_URL . 'assets/',
             'version'      => LIVE_STREAM_VERSION,
             'pollInterval' => 60000,
             'strings'      => [

@@ -19,10 +19,10 @@ final class LiveStreamRest
 
     public function register(): void
     {
-        add_action('rest_api_init', [$this, 'register_route']);
+        add_action('rest_api_init', [$this, 'registerRoute']);
     }
 
-    public function register_route(): void
+    public function registerRoute(): void
     {
         register_rest_route(self::NAMESPACE, self::ROUTE, [
             'methods'             => WP_REST_Server::READABLE,

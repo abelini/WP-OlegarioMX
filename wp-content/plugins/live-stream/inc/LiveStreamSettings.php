@@ -20,13 +20,13 @@ final class LiveStreamSettings
 
     public function register(): void
     {
-        add_action('admin_menu', [$this, 'add_menu']);
-        add_action('admin_init', [$this, 'register_setting']);
-        add_action('admin_post_' . self::ACTION, [$this, 'handle_stop']);
-        add_filter('plugin_action_links_' . plugin_basename(LIVE_STREAM_FILE), [$this, 'action_links']);
+        add_action('admin_menu', [$this, 'addMenu']);
+        add_action('admin_init', [$this, 'registerSetting']);
+        add_action('admin_post_' . self::ACTION, [$this, 'handleStop']);
+        add_filter('plugin_action_links_' . plugin_basename(LIVE_STREAM_FILE), [$this, 'actionLinks']);
     }
 
-    public function add_menu(): void
+    public function addMenu(): void
     {
         add_options_page(
             __('Transmisión en vivo', 'live-stream'),
@@ -37,7 +37,7 @@ final class LiveStreamSettings
         );
     }
 
-    public function register_setting(): void
+    public function registerSetting(): void
     {
         register_setting(self::GROUP, LiveStreamState::OPTION, [
             'type'              => 'array',
@@ -67,7 +67,7 @@ final class LiveStreamSettings
         $raw_url      = trim((string) ($input['stream_url'] ?? ''));
         $url_rejected = false;
 
-        if ($raw_url !== '' && !self::is_valid_stream_url($raw_url)) {
+        if ($raw_url !== '' && !self::isValidStreamUrl($raw_url)) {
             add_settings_error(
                 'live_stream',
                 'live_stream_url',
@@ -98,7 +98,7 @@ final class LiveStreamSettings
 
         $start = trim((string) ($input['start_local'] ?? ''));
 
-        if ($start !== '' && LiveStreamState::parse_datetime($start) === null) {
+        if ($start !== '' && !LiveStreamState::canParseDatetime($start)) {
             add_settings_error(
                 'live_stream',
                 'live_stream_start',
@@ -129,7 +129,7 @@ final class LiveStreamSettings
      * No se usa wp_http_validate_url() porque es el validador anti-SSRF de la
      * HTTP API y rechaza puertos legítimos de streaming (solo permite 80, 443 y 8080).
      */
-    private static function is_valid_stream_url(string $url): bool
+    private static function isValidStreamUrl(string $url): bool
     {
         $parts = wp_parse_url($url);
 
@@ -146,11 +146,11 @@ final class LiveStreamSettings
     /**
      * "Detener ahora": desactiva el evento actual sin perder la configuración.
      */
-    public function handle_stop(): void
+    public function handleStop(): void
     {
         if (!current_user_can('manage_options')) {
             wp_die(
-                esc_html__('No tienes permisos para realizar esta acción.', 'live-stream'),
+                'No tienes permisos para realizar esta acción.',
                 '',
                 ['response' => 403]
             );
@@ -183,12 +183,12 @@ final class LiveStreamSettings
      * @param array<int,string> $links
      * @return array<int,string>
      */
-    public function action_links(array $links): array
+    public function actionLinks(array $links): array
     {
         $links[] = sprintf(
             '<a href="%s">%s</a>',
-            esc_url(admin_url('options-general.php?page=' . self::PAGE)),
-            esc_html__('Ajustes', 'live-stream')
+            admin_url('options-general.php?page=' . self::PAGE),
+            'Ajustes'
         );
 
         return $links;
@@ -202,62 +202,59 @@ final class LiveStreamSettings
 
         $settings = LiveStreamState::stored();
         $status   = $this->state->status();
-        $start    = $this->state->start();
-        $end      = $this->state->end();
+        $hasStart = $this->state->hasStart();
         $format   = 'd/m/Y H:i';
 
-        $start_label = $start ? $start->format($format) : '—';
-        $end_label   = $end ? $end->format($format) : '—';
+        $start_label = $hasStart ? $this->state->start()->format($format) : '—';
+        $end_label   = $hasStart ? $this->state->end()->format($format) : '—';
         ?>
         <div class="wrap">
-            <h1><?php esc_html_e('Transmisión en vivo', 'live-stream'); ?></h1>
+            <h1>Transmisión en vivo</h1>
 
             <?php if (isset($_GET['live_stream_msg']) && is_string($_GET['live_stream_msg']) && sanitize_key(wp_unslash($_GET['live_stream_msg'])) === 'stopped') : ?>
                 <div class="notice notice-success is-dismissible">
-                    <p><?php esc_html_e('La transmisión se detuvo para todos los visitantes.', 'live-stream'); ?></p>
+                    <p>La transmisión se detuvo para todos los visitantes.</p>
                 </div>
             <?php endif; ?>
 
             <?php settings_errors(); ?>
 
-            <div class="live-stream-status" style="border-left-color:<?php echo esc_attr($status->color()); ?>;">
+            <div class="live-stream-status" style="border-left-color:<?php echo $status->color(); ?>;">
                 <p style="margin:0 0 6px;">
-                    <strong style="color:<?php echo esc_attr($status->color()); ?>;">
-                        <?php echo esc_html($status->label()); ?>
+                    <strong style="color:<?php echo $status->color(); ?>;">
+                        <?php echo $status->label(); ?>
                     </strong>
                 </p>
                 <p style="margin:0 0 4px;">
                     <?php
                     printf(
-                        /* translators: 1: fecha de inicio, 2: fecha de fin */
-                        esc_html__('Ventana en vivo: %1$s a %2$s (3 horas).', 'live-stream'),
-                        esc_html($start_label),
-                        esc_html($end_label)
+                        'Ventana en vivo: %1$s a %2$s (3 horas).',
+                        $start_label,
+                        $end_label
                     );
                     ?>
                 </p>
                 <p style="margin:0;">
-                    <?php echo esc_html($this->describe_status($status)); ?>
+                    <?php echo $this->describeStatus($status); ?>
                 </p>
                 <p style="margin:8px 0 0;color:#646970;">
                     <?php
                     printf(
-                        /* translators: 1: hora actual, 2: zona horaria */
-                        esc_html__('Hora actual del sitio: %1$s (%2$s).', 'live-stream'),
-                        esc_html(wp_date($format)),
-                        esc_html(wp_timezone_string())
+                        'Hora actual del sitio: %1$s (%2$s).',
+                        wp_date($format),
+                        wp_timezone_string()
                     );
                     ?>
                 </p>
             </div>
 
-            <form method="post" action="<?php echo esc_url(admin_url('options.php')); ?>">
+            <form method="post" action="<?php echo admin_url('options.php'); ?>">
                 <?php settings_fields(self::GROUP); ?>
 
                 <table class="form-table" role="presentation">
                     <tr>
                         <th scope="row">
-                            <label for="live-stream-title"><?php esc_html_e('Título de la transmisión', 'live-stream'); ?></label>
+                            <label for="live-stream-title">Título de la transmisión</label>
                         </th>
                         <td>
                             <input
@@ -269,15 +266,13 @@ final class LiveStreamSettings
                                 maxlength="140"
                                 autocomplete="off"
                             >
-                            <p class="description">
-                                <?php esc_html_e('Se muestra arriba del reproductor.', 'live-stream'); ?>
-                            </p>
+                            <p class="description">Se muestra arriba del reproductor.</p>
                         </td>
                     </tr>
 
                     <tr>
                         <th scope="row">
-                            <label for="live-stream-start"><?php esc_html_e('Fecha y hora', 'live-stream'); ?></label>
+                            <label for="live-stream-start">Fecha y hora</label>
                         </th>
                         <td>
                             <input
@@ -287,20 +282,14 @@ final class LiveStreamSettings
                                 value="<?php echo esc_attr($settings['start_local']); ?>"
                             >
                             <p class="description">
-                                <?php
-                                printf(
-                                    /* translators: %s: zona horaria del sitio */
-                                    esc_html__('Hora de inicio en la zona horaria (%s).', 'live-stream'),
-                                    esc_html(wp_timezone_string())
-                                );
-                                ?>
+                                <?php printf('Hora de inicio en la zona horaria (%s).', wp_timezone_string()); ?>
                             </p>
                         </td>
                     </tr>
 
                     <tr>
                         <th scope="row">
-                            <label for="live-stream-url"><?php esc_html_e('URL del stream', 'live-stream'); ?></label>
+                            <label for="live-stream-url">URL del stream</label>
                         </th>
                         <td>
                             <input
@@ -313,14 +302,12 @@ final class LiveStreamSettings
                                 autocomplete="off"
                                 spellcheck="false"
                             >
-                            <p class="description">
-                                <?php esc_html_e('URI de stream en formato HLS (.m3u8). Si usas HTTP, el plugin lo proxeará por HTTPS automáticamente para evitar contenido mixto.', 'live-stream'); ?>
-                            </p>
+                            <p class="description">URI de stream en formato HLS (.m3u8). Si usas HTTP, el plugin lo proxeará por HTTPS automáticamente para evitar contenido mixto.</p>
                         </td>
                     </tr>
 
                     <tr>
-                        <th scope="row"><?php esc_html_e('Activación', 'live-stream'); ?></th>
+                        <th scope="row">Activación</th>
                         <td>
                             <label for="live-stream-enabled">
                                 <input
@@ -330,66 +317,57 @@ final class LiveStreamSettings
                                     value="1"
                                     <?php checked($settings['enabled']); ?>
                                 >
-                                <?php esc_html_e('Activar la transmisión', 'live-stream'); ?>
+                                Activar la transmisión
                             </label>
-                            <p class="description">
-                                <?php esc_html_e('Al guardar se reactiva el evento y se borra cualquier detención manual anterior.', 'live-stream'); ?>
-                            </p>
+                            <p class="description">Al guardar se reactiva el evento y se borra cualquier detención manual anterior.</p>
                         </td>
                     </tr>
                 </table>
 
-                <?php submit_button(__('Guardar cambios', 'live-stream')); ?>
+                <?php submit_button('Guardar cambios'); ?>
             </form>
 
             <?php if ($status === LiveStreamStatus::Active) : ?>
-                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:4px;">
-                    <input type="hidden" name="action" value="<?php echo esc_attr(self::ACTION); ?>">
+                <form method="post" action="<?php echo admin_url('admin-post.php'); ?>" style="margin-top:4px;">
+                    <input type="hidden" name="action" value="<?php echo self::ACTION; ?>">
                     <?php wp_nonce_field(self::ACTION); ?>
                     <button type="submit" class="button button-secondary" style="color:#b32d2e;border-color:#b32d2e;">
-                        <?php esc_html_e('Detener ahora', 'live-stream'); ?>
+                        Detener ahora
                     </button>
-                    <p class="description">
-                        <?php esc_html_e('Corta la transmisión de inmediato para todos los visitantes (la configuración se conserva).', 'live-stream'); ?>
-                    </p>
+                    <p class="description">Corta la transmisión de inmediato para todos los visitantes (la configuración se conserva).</p>
                 </form>
             <?php endif; ?>
 
             <hr>
 
-            <h2><?php esc_html_e('Estado del endpoint', 'live-stream'); ?></h2>
+            <h2>Estado del endpoint</h2>
             <p>
-                <a href="<?php echo esc_url(rest_url('api/v1/live-stream')); ?>" target="_blank" rel="noopener noreferrer">
-                    <?php echo esc_html(rest_url('api/v1/live-stream')); ?>
+                <a href="<?php echo rest_url('api/v1/live-stream'); ?>" target="_blank" rel="noopener noreferrer">
+                    <?php echo rest_url('api/v1/live-stream'); ?>
                 </a>
             </p>
-            <p class="description">
-                <?php esc_html_e('El endpoint solo devuelve la URL del stream mientras la transmisión está activa.', 'live-stream'); ?>
-            </p>
+            <p class="description">El endpoint solo devuelve la URL del stream mientras la transmisión está activa.</p>
         </div>
         <?php
     }
 
-    private function describe_status(LiveStreamStatus $status): string
+    private function describeStatus(LiveStreamStatus $status): string
     {
         return match ($status) {
             LiveStreamStatus::Active => sprintf(
-                /* translators: %s: tiempo restante */
-                __('En vivo. Termina en %s.', 'live-stream'),
-                LiveStreamState::humanize($this->state->remaining_seconds())
+                'En vivo. Termina en %s.',
+                LiveStreamState::humanize($this->state->remainingSeconds())
             ),
             LiveStreamStatus::Scheduled => sprintf(
-                /* translators: %s: tiempo restante */
-                __('Programada. Comienza en %s.', 'live-stream'),
-                LiveStreamState::humanize($this->state->until_start_seconds())
+                'Programada. Comienza en %s.',
+                LiveStreamState::humanize($this->state->untilStartSeconds())
             ),
             LiveStreamStatus::Expired => sprintf(
-                /* translators: %s: tiempo transcurrido */
-                __('La ventana de 3 horas terminó hace %s.', 'live-stream'),
-                LiveStreamState::humanize(time() - (int) $this->state->end_timestamp())
+                'La ventana de 3 horas terminó hace %s.',
+                LiveStreamState::humanize(time() - $this->state->endTimestamp())
             ),
-            LiveStreamStatus::Stopped => __('Detenida manualmente. Marca «Activar la transmisión» y guarda para reanudarla.', 'live-stream'),
-            LiveStreamStatus::Inactive => __('Sin transmisión activa.', 'live-stream'),
+            LiveStreamStatus::Stopped => 'Detenida manualmente. Marca «Activar la transmisión» y guarda para reanudarla.',
+            LiveStreamStatus::Inactive => 'Sin transmisión activa.',
         };
     }
 }

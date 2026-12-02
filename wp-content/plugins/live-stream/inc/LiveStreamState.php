@@ -64,16 +64,27 @@ final class LiveStreamState
     }
 
     /**
-     * Convierte una fecha local del sitio (formato datetime-local) a DateTimeImmutable.
+     * Indica si una fecha local del sitio tiene un formato válido.
      */
-    public static function parse_datetime(string $value): ?DateTimeImmutable
+    public static function canParseDatetime(string $value): bool
     {
-        $value = trim($value);
+        try {
+            self::parseDatetime($value);
 
-        if ($value === '') {
-            return null;
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
         }
+    }
 
+    /**
+     * Convierte una fecha local del sitio (formato datetime-local) a DateTimeImmutable.
+     *
+     * @throws InvalidArgumentException Cuando el valor no es válido.
+     */
+    public static function parseDatetime(string $value): DateTimeImmutable
+    {
+        $value    = trim($value);
         $timezone = wp_timezone();
 
         foreach (['Y-m-d\TH:i', 'Y-m-d\TH:i:s'] as $format) {
@@ -84,7 +95,7 @@ final class LiveStreamState
             }
         }
 
-        return null;
+        throw new InvalidArgumentException('Invalid datetime value.');
     }
 
     /** @return array{title:string,start_local:string,stream_url:string,enabled:bool,stopped_for_start:string} */
@@ -93,26 +104,35 @@ final class LiveStreamState
         return self::stored();
     }
 
-    public function start(): ?DateTimeImmutable
+    public function hasStart(): bool
     {
-        return self::parse_datetime((string) $this->settings()['start_local']);
+        return self::canParseDatetime((string) $this->settings()['start_local']);
     }
 
-    public function end(): ?DateTimeImmutable
+    public function start(): DateTimeImmutable
     {
-        $start = $this->start();
+        $startLocal = (string) $this->settings()['start_local'];
 
-        return $start?->modify('+' . self::WINDOW . ' seconds');
+        if (!self::canParseDatetime($startLocal)) {
+            return new DateTimeImmutable('@0', wp_timezone());
+        }
+
+        return self::parseDatetime($startLocal);
     }
 
-    public function start_timestamp(): ?int
+    public function end(): DateTimeImmutable
     {
-        return $this->start()?->getTimestamp();
+        return $this->start()->modify('+' . self::WINDOW . ' seconds');
     }
 
-    public function end_timestamp(): ?int
+    public function startTimestamp(): int
     {
-        return $this->end()?->getTimestamp();
+        return $this->hasStart() ? $this->start()->getTimestamp() : 0;
+    }
+
+    public function endTimestamp(): int
+    {
+        return $this->hasStart() ? $this->end()->getTimestamp() : 0;
     }
 
     /**
@@ -131,26 +151,25 @@ final class LiveStreamState
             return LiveStreamStatus::Inactive;
         }
 
-        $start = $this->start();
-
-        if ($start === null || $settings['stream_url'] === '') {
+        if (!$this->hasStart() || $settings['stream_url'] === '') {
             return LiveStreamStatus::Inactive;
         }
 
-        $now = time();
+        $start = $this->startTimestamp();
+        $now   = time();
 
-        if ($now < $start->getTimestamp()) {
+        if ($now < $start) {
             return LiveStreamStatus::Scheduled;
         }
 
-        if ($now >= $start->getTimestamp() + self::WINDOW) {
+        if ($now >= $start + self::WINDOW) {
             return LiveStreamStatus::Expired;
         }
 
         return LiveStreamStatus::Active;
     }
 
-    public function is_active(): bool
+    public function isActive(): bool
     {
         return $this->status() === LiveStreamStatus::Active;
     }
@@ -159,7 +178,7 @@ final class LiveStreamState
      * Identificador del evento actual. Cambia al cambiar la fecha de inicio o la URL,
      * lo que reinicia el estado guardado del visitante (minimizado/descartado).
      */
-    public function event_key(): string
+    public function eventKey(): string
     {
         $settings = $this->settings();
 
@@ -167,27 +186,15 @@ final class LiveStreamState
     }
 
     /** Segundos restantes de la ventana en vivo (0 si ya terminó o no aplica). */
-    public function remaining_seconds(): int
+    public function remainingSeconds(): int
     {
-        $end = $this->end_timestamp();
-
-        if ($end === null) {
-            return 0;
-        }
-
-        return max(0, $end - time());
+        return max(0, $this->endTimestamp() - time());
     }
 
     /** Segundos restantes hasta el inicio (0 si ya comenzó o no aplica). */
-    public function until_start_seconds(): int
+    public function untilStartSeconds(): int
     {
-        $start = $this->start_timestamp();
-
-        if ($start === null) {
-            return 0;
-        }
-
-        return max(0, $start - time());
+        return max(0, $this->startTimestamp() - time());
     }
 
     /**
@@ -208,29 +215,27 @@ final class LiveStreamState
             ];
         }
 
-        $settings = $this->settings();
-        $start    = $this->start();
-
-        if ($start === null) {
+        if (!$this->hasStart()) {
             return [
                 'active' => false,
                 'status' => LiveStreamStatus::Inactive->value,
             ];
         }
 
-        $title = trim((string) $settings['title']);
-
-        $src = (string) $settings['stream_url'];
+        $settings = $this->settings();
+        $title    = trim((string) $settings['title']);
+        $src      = (string) $settings['stream_url'];
+        $start    = $this->startTimestamp();
 
         return [
             'active'    => true,
             'status'    => $status->value,
-            'eventKey'  => $this->event_key(),
+            'eventKey'  => $this->eventKey(),
             'title'     => $title !== '' ? $title : __('Transmisión en vivo', 'live-stream'),
-            'src'       => LiveStreamProxy::public_url($src),
+            'src'       => LiveStreamProxy::publicUrl($src),
             'source'    => $src,
-            'startsAt'  => $start->getTimestamp() * 1000,
-            'endsAt'    => ($start->getTimestamp() + self::WINDOW) * 1000,
+            'startsAt'  => $start * 1000,
+            'endsAt'    => ($start + self::WINDOW) * 1000,
             'serverNow' => time() * 1000,
         ];
     }
