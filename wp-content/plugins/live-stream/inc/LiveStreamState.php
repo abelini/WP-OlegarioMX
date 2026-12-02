@@ -220,12 +220,15 @@ final class LiveStreamState
 
         $title = trim((string) $settings['title']);
 
+        $src = (string) $settings['stream_url'];
+
         return [
             'active'    => true,
             'status'    => $status->value,
             'eventKey'  => $this->event_key(),
             'title'     => $title !== '' ? $title : __('Transmisión en vivo', 'live-stream'),
-            'src'       => $settings['stream_url'],
+            'src'       => LiveStreamProxy::public_url($src),
+            'source'    => $src,
             'startsAt'  => $start->getTimestamp() * 1000,
             'endsAt'    => ($start->getTimestamp() + self::WINDOW) * 1000,
             'serverNow' => time() * 1000,

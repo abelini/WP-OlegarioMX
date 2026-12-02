@@ -24,6 +24,7 @@ define('LIVE_STREAM_URL', plugin_dir_url(__FILE__));
 
 require_once LIVE_STREAM_DIR . 'inc/LiveStreamStatus.php';
 require_once LIVE_STREAM_DIR . 'inc/LiveStreamState.php';
+require_once LIVE_STREAM_DIR . 'inc/LiveStreamProxy.php';
 require_once LIVE_STREAM_DIR . 'inc/LiveStreamSettings.php';
 require_once LIVE_STREAM_DIR . 'inc/LiveStreamRest.php';
 require_once LIVE_STREAM_DIR . 'inc/LiveStreamAdminBar.php';
@@ -32,6 +33,7 @@ require_once LIVE_STREAM_DIR . 'inc/LiveStreamFrontend.php';
 add_action('plugins_loaded', static function (): void {
     $state = new LiveStreamState();
 
+    (new LiveStreamProxy($state))->register();
     (new LiveStreamSettings($state))->register();
     (new LiveStreamRest($state))->register();
     (new LiveStreamAdminBar($state))->register();

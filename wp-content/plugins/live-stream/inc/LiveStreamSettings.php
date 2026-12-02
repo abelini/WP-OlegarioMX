@@ -85,6 +85,15 @@ final class LiveStreamSettings
             );
         }
 
+        if ($raw_url !== '' && str_starts_with(strtolower($raw_url), 'http://')) {
+            add_settings_error(
+                'live_stream',
+                'live_stream_http_proxy',
+                __('La URL usa HTTP. El plugin la servirá mediante un proxy interno HTTPS para evitar bloqueos de contenido mixto en el navegador.', 'live-stream'),
+                'warning'
+            );
+        }
+
         $settings['stream_url'] = $raw_url !== '' ? esc_url_raw($raw_url) : '';
 
         $start = trim((string) ($input['start_local'] ?? ''));
@@ -305,7 +314,7 @@ final class LiveStreamSettings
                                 spellcheck="false"
                             >
                             <p class="description">
-                                <?php esc_html_e('URI de stream en formato HLS (.m3u8).', 'live-stream'); ?>
+                                <?php esc_html_e('URI de stream en formato HLS (.m3u8). Si usas HTTP, el plugin lo proxeará por HTTPS automáticamente para evitar contenido mixto.', 'live-stream'); ?>
                             </p>
                         </td>
                     </tr>
