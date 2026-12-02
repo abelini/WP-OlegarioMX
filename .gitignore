@@ -1,5 +1,7 @@
 *
 !.gitignore
+!README.md
+!AGENTS.md
 !wp-content/
 wp-content/*
 !wp-content/themes/
