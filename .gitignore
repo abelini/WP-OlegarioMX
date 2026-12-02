@@ -6,3 +6,7 @@ wp-content/*
 wp-content/themes/*
 !wp-content/themes/kontrast-child/
 !wp-content/themes/kontrast-child/**
+!wp-content/plugins/
+wp-content/plugins/*
+!wp-content/plugins/live-stream/
+!wp-content/plugins/live-stream/**

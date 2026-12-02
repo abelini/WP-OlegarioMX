@@ -1,0 +1,333 @@
+/* Live Stream — overlay y reproductor minimizable. */
+
+.live-stream {
+    position: fixed;
+    inset: 0;
+    z-index: 99998;
+    font-family: inherit;
+    -webkit-font-smoothing: antialiased;
+}
+
+.live-stream *,
+.live-stream *::before,
+.live-stream *::after {
+    box-sizing: border-box;
+}
+
+.live-stream [hidden] {
+    display: none !important;
+}
+
+body.live-stream-lock {
+    overflow: hidden !important;
+}
+
+/* ---------- Fondo ---------- */
+
+.live-stream__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.86);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* ---------- Contenedor ---------- */
+
+.live-stream__dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #fff;
+    outline: none;
+}
+
+.live-stream[data-mode="overlay"] .live-stream__dialog {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(1100px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    transform: translate(-50%, -50%);
+}
+
+/* ---------- Cabecera ---------- */
+
+.live-stream__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 34px;
+}
+
+.live-stream__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #e94e1b;
+    white-space: nowrap;
+}
+
+.live-stream__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e94e1b;
+    animation: liveStreamPulse 1.6s ease-in-out infinite;
+}
+
+.live-stream__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #fff;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.live-stream__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.live-stream__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.live-stream__btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.live-stream__btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.live-stream__btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* ---------- Escenario ---------- */
+
+.live-stream__stage {
+    position: relative;
+    width: 100%;
+    max-height: calc(100vh - 200px);
+    max-height: calc(100dvh - 200px);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+}
+
+.live-stream__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    object-fit: contain;
+}
+
+.live-stream__unmute {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 3;
+    padding: 10px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: #e94e1b;
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.live-stream__unmute:hover {
+    background: #d63f0f;
+}
+
+.live-stream__loader,
+.live-stream__error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #cfcfcf;
+    font-size: 13px;
+    text-align: center;
+}
+
+.live-stream__spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid rgba(255, 255, 255, 0.22);
+    border-top-color: #e94e1b;
+    border-radius: 50%;
+    animation: liveStreamSpin 0.85s linear infinite;
+}
+
+.live-stream__retry {
+    padding: 8px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.live-stream__retry:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.live-stream__foot {
+    font-size: 12px;
+    color: #9a9a9a;
+    text-align: right;
+}
+
+/* ---------- Modo minimizado ---------- */
+
+.live-stream[data-mode="mini"] {
+    pointer-events: none;
+}
+
+.live-stream[data-mode="mini"] .live-stream__backdrop {
+    display: none;
+}
+
+.live-stream[data-mode="mini"] .live-stream__dialog {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(360px, calc(100vw - 24px));
+    padding: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    background: #0b0b0b;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
+}
+
+.live-stream[data-mode="mini"] .live-stream__head {
+    gap: 8px;
+    min-height: 28px;
+}
+
+.live-stream[data-mode="mini"] .live-stream__badge-text {
+    display: none;
+}
+
+.live-stream[data-mode="mini"] .live-stream__title {
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+.live-stream[data-mode="mini"] .live-stream__actions {
+    gap: 4px;
+}
+
+.live-stream[data-mode="mini"] .live-stream__btn {
+    width: 28px;
+    height: 28px;
+}
+
+.live-stream[data-mode="mini"] .live-stream__btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.live-stream[data-mode="mini"] .live-stream__stage {
+    max-height: none;
+    border-radius: 8px;
+}
+
+.live-stream[data-mode="mini"] .live-stream__foot {
+    display: none;
+}
+
+/* ---------- Móvil ---------- */
+
+@media (max-width: 480px) {
+    .live-stream[data-mode="overlay"] .live-stream__dialog {
+        width: calc(100vw - 16px);
+    }
+
+    .live-stream__head {
+        gap: 8px;
+    }
+
+    .live-stream__title {
+        font-size: 15px;
+    }
+
+    .live-stream[data-mode="mini"] .live-stream__dialog {
+        right: 10px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        width: calc(100vw - 20px);
+    }
+}
+
+/* ---------- Animaciones ---------- */
+
+@keyframes liveStreamPulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.35;
+        transform: scale(0.82);
+    }
+}
+
+@keyframes liveStreamSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-stream__dot {
+        animation: none;
+    }
+
+    .live-stream__spinner {
+        animation-duration: 1.8s;
+    }
+}
