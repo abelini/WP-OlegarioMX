@@ -64,16 +64,18 @@ final class LiveStreamSettings
         $settings['title']             = sanitize_text_field((string) ($input['title'] ?? ''));
         $settings['enabled']           = !empty($input['enabled']);
 
-        $raw_url = trim((string) ($input['stream_url'] ?? ''));
+        $raw_url      = trim((string) ($input['stream_url'] ?? ''));
+        $url_rejected = false;
 
-        if ($raw_url !== '' && !wp_http_validate_url($raw_url)) {
+        if ($raw_url !== '' && !self::is_valid_stream_url($raw_url)) {
             add_settings_error(
                 'live_stream',
                 'live_stream_url',
-                __('La URL del stream no es válida. Se conservó la anterior.', 'live-stream'),
+                __('La URL del stream no es válida. Debe comenzar con http:// o https:// e incluir un dominio.', 'live-stream'),
                 'error'
             );
-            $raw_url = (string) $current['stream_url'];
+            $raw_url      = (string) $current['stream_url'];
+            $url_rejected = true;
         } elseif ($raw_url !== '' && !preg_match('/\.m3u8(?:[?#].*)?$/i', $raw_url)) {
             add_settings_error(
                 'live_stream',
@@ -99,7 +101,7 @@ final class LiveStreamSettings
 
         $settings['start_local'] = $start;
 
-        if ($settings['enabled'] && ($settings['stream_url'] === '' || $settings['start_local'] === '')) {
+        if (!$url_rejected && $settings['enabled'] && ($settings['stream_url'] === '' || $settings['start_local'] === '')) {
             add_settings_error(
                 'live_stream',
                 'live_stream_incomplete',
@@ -113,7 +115,27 @@ final class LiveStreamSettings
     }
 
     /**
-     * "Detener ahora": marca el evento actual como detenido sin perder la configuración.
+     * Valida una URL de reproducción (no una petición del servidor).
+     *
+     * No se usa wp_http_validate_url() porque es el validador anti-SSRF de la
+     * HTTP API y rechaza puertos legítimos de streaming (solo permite 80, 443 y 8080).
+     */
+    private static function is_valid_stream_url(string $url): bool
+    {
+        $parts = wp_parse_url($url);
+
+        if (!is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host   = (string) ($parts['host'] ?? '');
+
+        return $host !== '' && in_array($scheme, ['http', 'https'], true);
+    }
+
+    /**
+     * "Detener ahora": desactiva el evento actual sin perder la configuración.
      */
     public function handle_stop(): void
     {
@@ -129,10 +151,14 @@ final class LiveStreamSettings
 
         $settings = LiveStreamState::stored();
 
+        // Detener desactiva la transmisión y conserva la configuración.
+        $settings['enabled'] = false;
+
         if ($settings['start_local'] !== '') {
             $settings['stopped_for_start'] = $settings['start_local'];
-            LiveStreamState::update($settings);
         }
+
+        LiveStreamState::update($settings);
 
         $redirect = wp_get_referer();
 
@@ -222,7 +248,7 @@ final class LiveStreamSettings
                 <table class="form-table" role="presentation">
                     <tr>
                         <th scope="row">
-                            <label for="live-stream-title"><?php esc_html_e('Título', 'live-stream'); ?></label>
+                            <label for="live-stream-title"><?php esc_html_e('Título de la transmisión', 'live-stream'); ?></label>
                         </th>
                         <td>
                             <input
@@ -255,7 +281,7 @@ final class LiveStreamSettings
                                 <?php
                                 printf(
                                     /* translators: %s: zona horaria del sitio */
-                                    esc_html__('Hora de inicio en la zona horaria del sitio (%s). La transmisión dura 3 horas.', 'live-stream'),
+                                    esc_html__('Hora de inicio en la zona horaria (%s).', 'live-stream'),
                                     esc_html(wp_timezone_string())
                                 );
                                 ?>
@@ -274,12 +300,12 @@ final class LiveStreamSettings
                                 class="large-text code"
                                 name="live_stream[stream_url]"
                                 value="<?php echo esc_attr($settings['stream_url']); ?>"
-                                placeholder="https://ejemplo.com/live/stream.m3u8"
+                                placeholder="http://example.com:8080/live/stream.m3u8"
                                 autocomplete="off"
                                 spellcheck="false"
                             >
                             <p class="description">
-                                <?php esc_html_e('Manifiesto HLS (.m3u8). El servidor del stream debe permitir CORS.', 'live-stream'); ?>
+                                <?php esc_html_e('URI de stream en formato HLS (.m3u8).', 'live-stream'); ?>
                             </p>
                         </td>
                     </tr>
@@ -353,7 +379,7 @@ final class LiveStreamSettings
                 __('La ventana de 3 horas terminó hace %s.', 'live-stream'),
                 LiveStreamState::humanize(time() - (int) $this->state->end_timestamp())
             ),
-            LiveStreamStatus::Stopped => __('Detenida manualmente. Guarda los ajustes para volver a activarla.', 'live-stream'),
+            LiveStreamStatus::Stopped => __('Detenida manualmente. Marca «Activar la transmisión» y guarda para reanudarla.', 'live-stream'),
             LiveStreamStatus::Inactive => __('Sin transmisión activa.', 'live-stream'),
         };
     }

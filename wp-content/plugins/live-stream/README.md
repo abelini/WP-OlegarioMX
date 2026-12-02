@@ -24,7 +24,7 @@ Plugin de WordPress para mostrar una transmisión en vivo **HLS (`.m3u8`)** como
 
 ## Panel de administración
 
-- **Detener ahora** en la página de ajustes corta la transmisión de inmediato y conserva la configuración.
+- **Detener ahora** en la página de ajustes corta la transmisión de inmediato, desactiva la casilla «Activar» y conserva la configuración.
 - Mientras hay una transmisión activa, los administradores ven un botón **Detener transmisión** en la barra de WordPress con el tiempo restante.
 
 ## Notas técnicas

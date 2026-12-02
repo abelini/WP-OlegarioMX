@@ -122,6 +122,11 @@ final class LiveStreamState
     {
         $settings = $this->settings();
 
+        // Se evalúa antes que "enabled" para conservar la etiqueta de detenida.
+        if ($settings['stopped_for_start'] !== '' && $settings['stopped_for_start'] === $settings['start_local']) {
+            return LiveStreamStatus::Stopped;
+        }
+
         if (!$settings['enabled']) {
             return LiveStreamStatus::Inactive;
         }
@@ -130,10 +135,6 @@ final class LiveStreamState
 
         if ($start === null || $settings['stream_url'] === '') {
             return LiveStreamStatus::Inactive;
-        }
-
-        if ($settings['stopped_for_start'] !== '' && $settings['stopped_for_start'] === $settings['start_local']) {
-            return LiveStreamStatus::Stopped;
         }
 
         $now = time();
