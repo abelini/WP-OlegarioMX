@@ -2,11 +2,11 @@
 /**
  * Plugin Name:       Live Stream
  * Plugin URI:        https://olegario.mx
- * Description:       Overlay de transmisión en vivo HLS con reproductor minimizable tipo YouTube.
+ * Description:       Overlay de transmisión en vivo para eventos especiales con reproductor minimizable.
  * Version:           1.0.0
- * Requires at least: 6.4
+ * Requires at least: 7.0
  * Requires PHP:      8.3
- * Author:            Olegario
+ * Author:            Ing. Abel Bottello
  * Text Domain:       live-stream
  * Domain Path:       /languages
  */
